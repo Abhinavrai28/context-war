@@ -33,7 +33,7 @@ A rule-based reader turns prose (or structured fields) into facts. A small judge
    - Insufficient: the policy plus the conflicting records.
    - A sanitiser guarantees 1–5 distinct, known IDs, even if a rule throws.
 
-Traps it handles: drafts with stricter cutoffs, superseded "final" policies, WhatsApp/hearsay/self-declared claims, corrections that only cite a record ID ("the CGPA in R3 should read 6.7"), dated chains of corrections, shared reports listing several students, policies for other companies, provisional vs final transcripts, "above 7.0" vs "at least 7.0".
+Traps it handles: drafts with stricter cutoffs, superseded "final" policies, WhatsApp/hearsay/self-declared claims, corrections that only cite a record ID ("the CGPA in R3 should read 6.7"), corrigenda that change one rule and keep the rest, drafts that try to revise a final policy, dated chains of corrections, two students with the same first name, shared reports listing several students, policies for other companies, provisional vs final transcripts, "above 7.0" vs "at least 7.0".
 
 ## Inputs and outputs
 
@@ -69,7 +69,7 @@ The organisers did not publish exact field names, so the endpoint accepts every 
 ```bash
 npm install
 npm run dev          # http://localhost:3000
-npm test             # 20 adversarial lab packets + 7 blind-phrasing packets + latency check
+npm test             # 35 tests: 20 attack-lab packets, 14 blind-phrasing/regression packets, latency
 npm run typecheck && npm run lint && npm run build
 ```
 

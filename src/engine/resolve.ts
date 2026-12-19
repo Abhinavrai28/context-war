@@ -76,6 +76,14 @@ function resolvePolicy(docs: DocExtraction[], superseded: Set<string>): RuleSet 
     const drafts = all.filter((d) => d.policy_status === "draft");
     return { kind: "none", evidence: drafts.slice(0, 1).map((d) => d.id), why: drafts.length ? "only a draft policy exists; drafts are not binding" : "no final policy for this drive" };
   }
+  // A corrigendum that changes one rule keeps the superseded policy's other rules in force.
+  const covered = new Set(finals.flatMap((d) => d.criteria.map((c) => norm(c.attribute))));
+  for (const old of docs) {
+    if (old.kind !== "policy" || old.policy_status === "draft" || old.appliesToDrive === false || !superseded.has(old.id)) continue;
+    if (!finals.some((f) => f.supersedes.includes(old.id))) continue;
+    const leftover = old.criteria.filter((c) => !covered.has(norm(c.attribute)));
+    if (leftover.length) finals.push({ ...old, criteria: leftover });
+  }
   const byAttr = new Map<string, { doc: DocExtraction; crits: Criterion[] }[]>();
   for (const doc of finals) {
     const local = new Map<string, Criterion[]>();
@@ -146,7 +154,8 @@ export interface Resolution extends AgentResult {
 export function decide(ex: Extraction, validIds: Set<string>, fallbackId: string): Resolution {
   const docs = ex.documents.filter((d) => validIds.has(d.id));
   const superseded = new Set<string>();
-  for (const d of docs) if (d.authority === "official" && d.kind !== "message") for (const s of d.supersedes) if (s !== d.id && validIds.has(s)) superseded.add(s);
+  // Only corrections and final policies can replace other documents.
+  for (const d of docs) if (d.authority === "official" && (d.kind === "correction" || (d.kind === "policy" && d.policy_status !== "draft"))) for (const s of d.supersedes) if (s !== d.id && validIds.has(s)) superseded.add(s);
   // A final policy for the drive replaces its drafts even when it doesn't name them.
   if (docs.some((d) => d.kind === "policy" && d.policy_status === "final" && d.appliesToDrive !== false && d.criteria.length && !superseded.has(d.id)))
     for (const d of docs) if (d.kind === "policy" && d.policy_status === "draft") superseded.add(d.id);

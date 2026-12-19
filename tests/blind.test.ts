@@ -102,3 +102,42 @@ describe("blind: colon-style rules", () => {
     expect(run("Does Asha qualify for Nexa?", docs)).toEqual({ decision: "ineligible", evidence: ["D1", "D3"] });
   });
 });
+
+describe("review regressions", () => {
+  const P = { id: "D1", text: "Placement Office FINAL policy for Nexa: CGPA at least 7.0 and zero active backlogs." };
+  const BL = { id: "D5", text: "Exam cell: Asha Verma has no active backlogs." };
+  const CG = { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.2." };
+  const Q = "Does Asha Verma qualify for the Nexa drive?";
+  const pad = (d: Doc[]) => [...d, ...filler(40, 30 - d.length)];
+
+  it("a record that mentions a 'requirement' is still a record", () => {
+    const r = run(Q, pad([P, BL, { id: "D3", text: "Registrar note: Asha Verma meets the minimum CGPA requirement; her CGPA is 7.2." }]));
+    expect(r.decision).toBe("eligible");
+    expect(sorted(r.evidence)).toEqual(["D1", "D3", "D5"]);
+  });
+  it("Asha Rao is not Asha Verma", () => {
+    const r = run(Q, pad([P, BL, CG, { id: "D8", text: "Registrar transcript: Asha Rao, CGPA 6.1." }]));
+    expect(sorted(r.evidence)).toEqual(["D1", "D3", "D5"]);
+  });
+  it("a draft revision cannot cancel the final policy", () => {
+    const r = run(Q, pad([P, BL, CG, { id: "D2", text: "DRAFT proposed revision to D1: CGPA 7.5 for Nexa." }]));
+    expect(r.decision).toBe("eligible");
+  });
+  it("a corrigendum that changes one rule keeps the others", () => {
+    const r = run(Q, pad([P, { id: "D5", text: "Exam cell: Asha Verma has 2 active backlogs." }, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 6.8." },
+      { id: "D9", text: "Placement Office corrigendum to D1: the Nexa CGPA cutoff is revised to 6.5." }]));
+    expect(r).toEqual({ decision: "ineligible", evidence: ["D1", "D5"] });
+  });
+  it("question wording variants all resolve", () => {
+    for (const q of ["Check whether Asha Verma can apply to Nexa.", "Asha Verma – Nexa eligibility?", "Determine if Asha Verma is eligible for Nexa's drive.",
+      "Should the placement office allow Asha Verma into the Nexa drive?"]) {
+      expect(run(q, pad([P, BL, CG])).decision).toBe("eligible");
+    }
+  });
+  it("a generic company suffix does not pull in another company's policy", () => {
+    const r = run("Is Asha Verma eligible for the Nexa Technologies drive?", pad([
+      { id: "D1", text: "Final policy for Nexa Technologies: CGPA at least 7.0, no active backlogs." }, BL, CG,
+      { id: "D7", text: "Final policy for Orbit Technologies: CGPA at least 9.0." }]));
+    expect(sorted(r.evidence)).toEqual(["D1", "D3", "D5"]);
+  });
+});

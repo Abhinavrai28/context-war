@@ -62,6 +62,20 @@ Built with **Claude Code (Claude Opus 5.5)** in one conversation during the hack
   - All 20 attack-lab packets score **100/100** against the deployed URL.
 - Wired the real repo and live links into the page and README.
 
+### 8. Final from-scratch review
+> "Review everything from scratch … find anything you don't like and fix it."
+
+Probed the engine with new adversarial wording. It found **six real bugs**, all fixed, each now covered by a regression test:
+
+1. **Question parsing:** questions beginning with a capitalised "Does/Is/Can…" missed the name pattern. Matching then fell back to first name only, which worked so far by luck. Full names now parse for every tested wording, and a trailing "." no longer sticks to the drive name.
+2. **Name collisions:** "Asha Rao" was mixed up with "Asha Verma". Matching is now full-name aware.
+3. **Misclassified record:** a student record containing the word "requirement" was read as a policy. Records that name the student are no longer policies by wording alone.
+4. **Draft supersession:** a draft "proposed revision to D1" could cancel the final policy. Now only corrections and final policies can replace documents.
+5. **Corrigenda:** a corrigendum that changed only the CGPA cutoff dropped the original policy's backlog rule. Rules a corrigendum doesn't restate now stay in force.
+6. **Company suffixes:** "Nexa Technologies" could match "Orbit Technologies" through the generic suffix. Drives now match on distinctive words only.
+
+**Result:** 35/35 tests pass. Typecheck, lint and build are clean. Re-verified live after deploy.
+
 ---
 
 **Verification commands** (all passing at submission): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.

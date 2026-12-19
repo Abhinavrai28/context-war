@@ -58,7 +58,7 @@ export function parseQuestion(q: string, docs: InputDoc[], hints: { student?: st
   }
   if (!student) {
     const m =
-      q.match(/\b(?:is|does|can|could|will|would|should|has|did|may|was)\s+(?:the\s+)?(?:student\s+|candidate\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/) ??
+      q.match(/\b(?:[Ii]s|[Dd]oes|[Cc]an|[Cc]ould|[Ww]ill|[Ww]ould|[Ss]hould|[Hh]as|[Dd]id|[Mm]ay|[Ww]as)\s+(?:the\s+)?(?:[Ss]tudent\s+|[Cc]andidate\s+)?([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/) ??
       q.match(/\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)['’]s\s+(?:eligibility|candidature|application)/) ??
       q.match(/\b(?:student|candidate)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/);
     if (m) student = m[1].split(/\s+/).filter((w) => isName(w) && lower(w) !== lower(drive)).join(" ");
@@ -73,7 +73,13 @@ export function parseQuestion(q: string, docs: InputDoc[], hints: { student?: st
     if (!drive) drive = scored.filter((s) => lower(s.w) !== lower(student)).sort((a, b) => b.p / (b.a || 1) - a.p / (a.a || 1) || b.p - a.p)[0]?.w ?? "";
     if (!student) student = scored.filter((s) => lower(s.w) !== lower(drive)).sort((a, b) => b.a - b.p - (a.a - a.p))[0]?.w ?? "";
   }
-  return { student, drive };
+  drive = drive.replace(/['’]s$/, "").replace(/[^\w&)]+$/, "").trim();
+  // Fallbacks may find only "Asha": extend to "Asha Verma" when the question has the surname.
+  if (student && !/\s/.test(student)) {
+    const m = q.match(new RegExp(`\\b${esc(student)}\\s+([A-Z][a-z]+)\\b`));
+    if (m && isName(m[1]) && !nameTokens(drive).map(lower).includes(lower(m[1]))) student = `${student} ${m[1]}`;
+  }
+  return { student: student.trim(), drive };
 }
 
 // ---------------- student matching ----------------
@@ -102,9 +108,25 @@ function otherNames(docs: InputDoc[], student: string, drive: string): Set<strin
   return out;
 }
 
+/**
+ * Is the target named here? With a full name, "Asha Rao" is NOT "Asha Verma":
+ * a first-name hit followed by a different capitalised surname is someone else.
+ */
+export function namesTarget(s: string, tokens: string[]): boolean {
+  if (!tokens.length) return false;
+  if (tokens.length === 1) return mentions(s, tokens[0]);
+  const rest = tokens.slice(1).map(lower);
+  const re = new RegExp(`(?<![\\w])${esc(tokens[0])}(?![\\w])(?:\\s+([A-Z][a-z]+))?`, "gi");
+  for (const m of s.matchAll(re)) {
+    const next = m[1];
+    if (!next || rest.includes(lower(next)) || STOP_NAMES.has(lower(next))) return true;
+  }
+  return rest.some((r) => r.length > 2 && mentions(s, `${tokens[0]} ${r}`));
+}
+
 /** Sentences of a document that are about the target student (handles multi-student reports). */
 function studentSegment(text: string, targetTokens: string[], aliases: string[], others: Set<string>): string | null {
-  const hitT = (s: string) => targetTokens.some((t) => mentions(s, t)) || aliases.some((a) => mentions(s, a));
+  const hitT = (s: string) => namesTarget(s, targetTokens) || aliases.some((a) => mentions(s, a));
   if (!hitT(text)) return null;
   const otherIn = (s: string) => [...others].some((o) => mentions(s, o));
   if (![...others].some((o) => mentions(text, o))) return text;
@@ -387,9 +409,7 @@ function classify(doc: InputDoc, ctx: { targetHit: boolean }): { kind: DocKind; 
   if (/\b(record|transcript|marksheet|grade|result|report|profile|registration|backlog|academic|student)\b/.test(type)) return { kind: "student_record", authority: "official", notes };
   const crit = extractCriteria(text);
   if (crit.length && hasCriteriaWord && !ctx.targetHit) return { kind: "policy", authority: "official", notes };
-  if (crit.length && hasCriteriaWord && /\b(eligib\w*|criteria|requirements?|policy|cut-?off|must|minimum)\b/i.test(text) && !/\b(has|scored|holds|secured|got)\b/i.test(text)) {
-    return { kind: "policy", authority: "official", notes };
-  }
+  if (crit.length && !ctx.targetHit && (DRAFT_WORDS.test(text) || /\b(revision|revised|amended|amendment|addendum)\b/i.test(text))) return { kind: "policy", authority: "official", notes };
   if (status && /\b(draft|final|approved)\b/.test(status) && crit.length) return { kind: "policy", authority: "official", notes };
   return { kind: extractFacts(text).length ? "student_record" : "other", authority: "official", notes };
 }
@@ -410,8 +430,9 @@ function isDraft(doc: InputDoc): boolean {
 export function extract(question: string, docs: InputDoc[], hints: { student?: string; drive?: string } = {}): Extraction {
   const { student, drive } = parseQuestion(question, docs, hints);
   const tTokens = nameTokens(student);
-  const firstToken = tTokens.slice(0, 1);
-  const driveTokens = nameTokens(drive);
+  // "Nexa Technologies": match on "Nexa", never on the generic suffix shared with other companies.
+  const GENERIC = /^(technologies|technology|tech|labs?|systems?|solutions?|ltd|pvt|private|limited|inc|corp|corporation|co|company|software|analytics|services|global|india|consulting|group|international|digital|networks?|industries|enterprises?)$/i;
+  const driveTokens = nameTokens(drive).filter((t) => !GENERIC.test(t)).concat(nameTokens(drive).every((t) => GENERIC.test(t)) ? nameTokens(drive) : []);
   const ids = docs.map((d) => d.id);
   const idRes = ids.map((id) => ({ id, re: new RegExp(`(?<![\\w-])${esc(id)}(?![\\w])`, "i") }));
 
@@ -421,8 +442,8 @@ export function extract(question: string, docs: InputDoc[], hints: { student?: s
   if (qAlias) aliases.add(qAlias[1]);
   const others = otherNames(docs, student, drive);
   for (const d of docs) {
-    if (!firstToken.some((t) => mentions(d.text, t))) continue;
-    const seg = studentSegment(d.text, firstToken, [], others) ?? "";
+    if (!namesTarget(d.text, tTokens)) continue;
+    const seg = studentSegment(d.text, tTokens, [], others) ?? "";
     for (const m of seg.matchAll(ALIAS_RE)) if (!/^(20\d\d)$/.test(m[1])) aliases.add(m[1]);
   }
   const aliasList = [...aliases];
@@ -430,7 +451,7 @@ export function extract(question: string, docs: InputDoc[], hints: { student?: s
   const anyMentionsDrive = docs.some((d) => driveTokens.some((t) => mentions(d.text, t)) && POLICY_WORDS.test(d.text));
 
   const out: DocExtraction[] = docs.map((d) => {
-    const seg = studentSegment(d.text, firstToken.length ? firstToken : tTokens, aliasList, others);
+    const seg = studentSegment(d.text, tTokens, aliasList, others);
     const { kind, authority, notes } = classify(d, { targetHit: !!seg });
     const dateField = field(d.raw, ["date", "issued", "issued_on", "issue_date", "dated", "created", "created_at", "timestamp", "updated", "updated_at", "effective", "effective_date", "published"]);
     const date = parseDate(dateField) ?? parseDate(d.text);
