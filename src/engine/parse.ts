@@ -427,6 +427,28 @@ function isDraft(doc: InputDoc): boolean {
 }
 
 // ---------------- main ----------------
+/** "Result pending", "CGPA not yet declared": which attributes does this text say are unknown? */
+const GAP_WORDS = /\b(pending|awaited|awaiting|withheld|on hold|yet to be|not (?:yet )?(?:been )?(?:declared|published|announced|released|available|received|submitted|updated|uploaded|verified|finali[sz]ed|computed|issued|confirmed|on (?:file|record))|unavailable|not available|missing|under (?:re-?)?evaluation|re-?valuation|to be (?:declared|announced|confirmed|updated)|no record|not found|incomplete)\b/i;
+const GAP_TOPICS: [string, RegExp][] = [
+  ["cgpa", new RegExp(`${CGPA}|\\b(results?|marks?|grades?|sgpa|transcript|semester|scorecard|mark ?sheet|percentage)\\b`, "i")],
+  ["active_backlogs", new RegExp(`${BACKLOG}|\\b(results?|exams?|re-?exam|clearance|no.?dues)\\b`, "i")],
+  ["branch", /\b(branch|department|programme|program|discipline)\b/i],
+  ["graduation_year", /\b(batch|graduation|passing year|year of passing)\b/i],
+  ["already_placed", /\b(placement status|offer|placed)\b/i],
+  ["disciplinary_action", /\b(disciplinary|misconduct|inquiry|enquiry)\b/i],
+  ["registered_for_drive", /\b(registration|registered|application)\b/i],
+];
+export function gapAttributes(seg: string): string[] {
+  const out = new Set<string>();
+  for (const s of sentences(seg)) {
+    if (!GAP_WORDS.test(s)) continue;
+    // "no backlogs pending" is a count, not a gap.
+    if (new RegExp(`\\b(no|zero|0|nil|none)\\s+(?:active\\s+)?${BACKLOG}\\s+pending`, "i").test(s)) continue;
+    for (const [attr, re] of GAP_TOPICS) if (re.test(s)) out.add(attr);
+  }
+  return [...out];
+}
+
 export function extract(question: string, docs: InputDoc[], hints: { student?: string; drive?: string } = {}): Extraction {
   const { student, drive } = parseQuestion(question, docs, hints);
   const tTokens = nameTokens(student);
@@ -479,6 +501,7 @@ export function extract(question: string, docs: InputDoc[], hints: { student?: s
     } else if (seg) {
       e.student = student;
       e.facts = extractFacts(seg);
+      e.gaps = gapAttributes(seg).filter((a) => !e.facts.some((f) => f.attribute === a || (a === "active_backlogs" && f.attribute === "backlog_history")));
       e.rank = kind === "correction" ? 3 : PROVISIONAL_WORDS.test(seg) ? 1 : 2;
       if (e.rank === 1) e.notes!.push("provisional record");
     } else if (kind !== "message") {

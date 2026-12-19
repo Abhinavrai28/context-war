@@ -76,6 +76,16 @@ Probed the engine with new adversarial wording. It found **six real bugs**, all 
 
 **Result:** 35/35 tests pass. Typecheck, lint and build are clean. Re-verified live after deploy.
 
+### 9. Align with the organisers' FAQ
+> The organisers added a sample request and reply, plus which records to cite for each decision. "Is it related with my project or should I have to change anything?"
+
+Compared the new answers with the engine and found two gaps:
+
+1. **Missing-record citations.** The FAQ says to cite the policy plus any record that shows the gap, such as a "result pending" notice, and the policy alone only when nothing mentions the gap. The engine cited the policy alone. The reader now detects gap notices about the student ("result pending", "CGPA not yet declared", "under revaluation"). It ignores counts like "no backlogs pending", and the judge cites those notices.
+2. **`case_id` echo.** The sample reply includes `case_id`. The endpoint now echoes it; it is ignored for scoring but matches the sample.
+
+Five FAQ tests added: gap notice cited, no notice → policy alone, "no backlogs pending" stays a count, conflict → policy + both records, "not declared" CGPA. **40/40 pass.** The FAQ timing is 100 sequential requests at 30 s each; the engine answers in about 10 ms with no external calls, so there is ample headroom.
+
 ---
 
 **Verification commands** (all passing at submission): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.

@@ -106,6 +106,7 @@ export default function Home() {
             <div>
               <h4 className="eyebrow">Response</h4>
               <pre>{`{
+  `}<span className="k">&quot;case_id&quot;</span>{`: `}<span className="s">&quot;CW-001&quot;</span>{`,
   `}<span className="k">&quot;decision&quot;</span>{`: `}<span className="s">&quot;eligible&quot;</span>{`,
   `}<span className="k">&quot;evidence&quot;</span>{`: [`}<span className="s">&quot;D1&quot;</span>{`, `}<span className="s">&quot;D3&quot;</span>{`, `}<span className="s">&quot;D5&quot;</span>{`]
 }

@@ -141,3 +141,36 @@ describe("review regressions", () => {
     expect(sorted(r.evidence)).toEqual(["D1", "D3", "D5"]);
   });
 });
+
+describe("organiser FAQ: evidence for insufficient_info", () => {
+  const P = { id: "D1", text: "Placement Office FINAL policy for Nexa: CGPA at least 7.0 and zero active backlogs." };
+  const Q = "Does Asha qualify for the Nexa drive?";
+  const pad = (d: Doc[]) => [...d, ...filler(60, 30 - d.length)];
+
+  it("missing record: cite the policy plus the 'result pending' notice", () => {
+    const r = run(Q, pad([P, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.4." },
+      { id: "D6", text: "Exam cell notice: Asha Verma's semester 6 result is pending; backlog status will be updated after declaration." }]));
+    expect(r.decision).toBe("insufficient_info");
+    expect(sorted(r.evidence)).toEqual(["D1", "D6"]);
+  });
+  it("missing record with no notice: cite the policy alone", () => {
+    const r = run(Q, pad([P, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.4." }]));
+    expect(r).toEqual({ decision: "insufficient_info", evidence: ["D1"] });
+  });
+  it("'no backlogs pending' is a count, not a gap", () => {
+    const r = run(Q, pad([P, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.4." }, { id: "D5", text: "Exam cell: Asha Verma has no backlogs pending." }]));
+    expect(r.decision).toBe("eligible");
+  });
+  it("conflict: cite the policy and both records", () => {
+    const r = run(Q, pad([P, { id: "D5", text: "Exam cell: Asha Verma has no active backlogs." },
+      { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.4." }, { id: "D4", text: "Academic section record: Asha Verma, CGPA 6.6." }]));
+    expect(r.decision).toBe("insufficient_info");
+    expect(sorted(r.evidence)).toEqual(["D1", "D3", "D4"]);
+  });
+  it("CGPA not yet declared counts as the gap for cgpa", () => {
+    const r = run(Q, pad([P, { id: "D5", text: "Exam cell: Asha Verma has no active backlogs." },
+      { id: "D7", text: "Registrar: Asha Verma's CGPA has not been declared yet due to revaluation." }]));
+    expect(r.decision).toBe("insufficient_info");
+    expect(sorted(r.evidence)).toEqual(["D1", "D7"]);
+  });
+});

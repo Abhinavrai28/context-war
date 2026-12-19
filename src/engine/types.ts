@@ -39,6 +39,8 @@ export interface DocExtraction {
   facts: Fact[];
   /** Higher wins between official records of the same attribute. correction 3 > record 2 > provisional 1. */
   rank?: number;
+  /** Attributes this record says are not yet known for the student ("result pending"). */
+  gaps?: string[];
   /** Revised / amended / updated policy wins a tie against an un-revised one. */
   revised?: boolean;
   /** Human-readable reasons, shown in the UI. */

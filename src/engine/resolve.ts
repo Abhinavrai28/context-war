@@ -193,7 +193,11 @@ export function decide(ex: Extraction, validIds: Set<string>, fallbackId: string
     return { ...base, decision: "eligible", evidence: ids.slice(0, 5), checks, summary: `Eligible: all ${evals.length} criteria are proven by official records.` };
   }
   const u = unknown.find((e) => e.state.kind === "conflict") ?? unknown[0];
-  const extra = u.state.kind === "conflict" ? u.state.docIds : u.state.kind === "known" ? [u.state.docId] : [];
+  // Missing: also cite official records that show the gap ("result pending"), per the brief.
+  const gapDocs = u.state.kind === "missing"
+    ? docs.filter((d) => d.authority === "official" && d.kind !== "message" && d.kind !== "policy" && d.student && !superseded.has(d.id) && (d.gaps ?? []).map(norm).includes(norm(u.rule.criterion.attribute))).map((d) => d.id).slice(0, 2)
+    : [];
+  const extra = u.state.kind === "conflict" ? u.state.docIds : u.state.kind === "known" ? [u.state.docId] : gapDocs;
   const why = u.state.kind === "conflict" ? `official records of equal authority disagree on ${u.rule.criterion.attribute.replace(/_/g, " ")}` : `no official record shows ${u.rule.criterion.attribute.replace(/_/g, " ")}`;
   return { ...base, decision: "insufficient_info", evidence: uniq([u.rule.docId, ...extra]).slice(0, 5), checks, summary: `Insufficient information: ${why}.` };
 }
