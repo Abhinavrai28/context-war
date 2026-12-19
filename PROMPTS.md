@@ -1,0 +1,56 @@
+# AI-usage log
+
+Built with **Claude Code (Claude Opus 5.5)** in one conversation during the hackathon window. This is a redacted, condensed log of how the solution was steered, tested and revised. Personal details and credentials are removed. Quotes are the builder's own prompts, lightly trimmed.
+
+---
+
+### 1. Problem intake
+> *(pasted the full Problem 1 brief: Context War, the demo case, scoring formula, required output)*
+
+- **Steering:** asked Claude to build it *outside* my other project's repo, so nothing mixes with unrelated work.
+- **Decision (mine):** chose a hybrid design. An LLM extracts facts; plain code decides.
+- **Result:** v1 was a Node/Express service with a Claude-API extractor and a deterministic judge (`resolve.ts`), with 27 tests using a stubbed model.
+
+### 2. Live test blocked → rethink
+> "Signed in, run it" → the SDK found no credentials.
+> "I don't want to use or share my Anthropic API key, find alternate."
+
+- **Revision:** dropped the LLM from the decision path entirely. Claude proposed a keyless, rule-based reader.
+- I accepted it because it also removes cost, latency, rate limits and run-to-run variance on judge day.
+
+### 3. Hackathon constraints
+> "This is by klymb.ai … public GitHub repo, live deployed URL, PROMPTS.md … 1000+ people are participating … make mine different."
+
+- **Research:** Claude read the hackathon pages. Finding: the exact request schema and test packets are **not published**.
+- **Steering:**
+  - make the endpoint accept every reasonable input shape (`case_id`/`caseId`, arrays or id→text maps, any document fields);
+  - make it impossible to return an invalid response (sanitiser);
+  - differentiate on determinism, explainability and a live "attack lab" judges can run themselves.
+
+### 4. Building the reader and judge
+- **Reader:** classification (policy / record / correction / message / noise), rule and fact extraction, draft detection that ignores "replaces the earlier draft", roll-number aliases, splitting shared reports per student, supersession via "corrects D3"-style references.
+- **Judge:** authority ranking (correction > record > provisional; final > draft; revised/later > original; drive-specific > general), conflict detection, minimal citations.
+
+### 5. Test, find failures, fix
+- **Attack lab:** wrote 20 adversarial packets (30 records each), mirroring the brief's traps: drafts, rumours, self-claims, corrections both ways, missing data, conflicts, flips, branch rules, already-placed, structured JSON, other-company policy, provisional transcript, "above" vs "at least".
+- **First run: 19/20.** Failure: *"CGPA was entered incorrectly; it is corrected from 7.2 to 6.8"*. The number sat in a different clause from the word "CGPA". **Fix:** look past the clause boundary for corrections.
+- **Blind packets:** to avoid overfitting to my own wording, added 7 packets in unseen styles:
+  - pipe-separated templates with `≥` and `Active backlogs: 0`
+  - a correction that only cites the record ID
+  - a student's email
+  - dated correction chains
+  - 10th/12th % rules
+  - an id→text map
+  - garbage input
+- **Revisions from this round:** added the `Backlogs: 0` policy form, and corrections-by-reference inherit the referenced record's student.
+- **Result: 27/27.**
+- **Honesty check:** the hero first claimed "<5 ms". A benchmark measured ~10 ms per packet, so the claim was corrected.
+
+### 6. Build and polish
+- `next build` rejected `runtime`/`dynamic` route config under Next 16 cache components. Removed them.
+- ESLint flagged `setState` inside an effect. Refactored to an async callback.
+- **UI direction:** editorial "evidence dossier". Serif display type, paper texture, a single vermilion accent for citations. Drafts are struck through and rumours hatched, so the reasoning is visible at a glance.
+
+---
+
+**Verification commands** (all passing at submission): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
