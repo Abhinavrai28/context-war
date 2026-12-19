@@ -2,7 +2,7 @@ import Lab from "@/components/Lab";
 import Workbench from "@/components/Workbench";
 import { LAB_CASES } from "@/engine/cases";
 
-const REPO = process.env.NEXT_PUBLIC_REPO_URL ?? "https://github.com";
+const REPO = process.env.NEXT_PUBLIC_REPO_URL ?? "https://github.com/Abhinavrai28/context-war";
 
 export default function Home() {
   return (

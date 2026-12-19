@@ -2,8 +2,9 @@
 
 **Klymb Vibe Code Hackathon · Problem 1.** An eligibility agent for a fictional campus placement office. Given a question and a packet of short records, it decides whether a student qualifies for a drive and cites the smallest set of records (at most five) that proves the answer.
 
-- **Live:** `<your Vercel URL>`, with a workbench, an attack lab and API docs on one page
-- **Endpoint:** `POST <your Vercel URL>/api/context-war`
+- **Live:** https://context-war-zeta.vercel.app, with a workbench, an attack lab and API docs on one page
+- **Repo:** https://github.com/Abhinavrai28/context-war
+- **Endpoint:** `POST https://context-war-zeta.vercel.app/api/context-war`
 - **Deployed commit:** see [Deployment](#deployment)
 
 ## Why it is different
@@ -89,7 +90,9 @@ tests/                    vitest suites
 
 ## Deployment
 
-Deployed on Vercel from this repository. **Deployed commit:** `<commit hash shown on the Vercel deployment>`.
+Deployed on Vercel from the `main` branch of this repository; every push redeploys. **Deployed commit:** the latest commit on `main` (first live deploy: `3abaaf1`). Vercel shows the exact hash on each deployment.
+
+Live check before submission: all 20 attack-lab packets scored 100/100 against `https://context-war-zeta.vercel.app/api/context-war` under the official formula.
 
 ## Disclosure
 

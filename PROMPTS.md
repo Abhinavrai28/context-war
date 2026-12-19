@@ -51,6 +51,17 @@ Built with **Claude Code (Claude Opus 5.5)** in one conversation during the hack
 - ESLint flagged `setState` inside an effect. Refactored to an async callback.
 - **UI direction:** editorial "evidence dossier". Serif display type, paper texture, a single vermilion accent for citations. Drafts are struck through and rumours hatched, so the reasoning is visible at a glance.
 
+### 7. Deploy and verify live
+> "Done, here's the URL" → no links had come through, and the repo had no remote yet; asked again.
+
+- Published via GitHub Desktop and imported into Vercel.
+- **Live checks:**
+  - `GET /api/context-war` returns the schema.
+  - Malformed input returns 400.
+  - The demo returns `eligible` with `D1, D3, D5` in about 0.3 s, network included.
+  - All 20 attack-lab packets score **100/100** against the deployed URL.
+- Wired the real repo and live links into the page and README.
+
 ---
 
 **Verification commands** (all passing at submission): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
