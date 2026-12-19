@@ -176,7 +176,7 @@ function backlogFacts(seg: string): Fact[] {
     else if ((m = t.match(new RegExp(`${ACTIVE}\\s+${BACKLOG}\\s*(?:count)?\\s*(?::|=|-|–|is|are|stands at|of|now)?\\s*${COUNT}\\b`)))) n = toCount(m[1]);
     else if ((m = t.match(new RegExp(`\\b${COUNT}\\s+(?:${ACTIVE}\\s+)+${BACKLOG}`)))) n = toCount(m[1]);
     else if ((m = t.match(new RegExp(`\\b(?:no|zero|nil|none|0|without(?: any)?|free of)\\s+(?:${ACTIVE}\\s+)?${BACKLOG}`)))) n = 0;
-    else if ((m = t.match(new RegExp(`${BACKLOG}\\s*(?:count|status)?\\s*[:=–-]\\s*${COUNT}\\b`)))) n = toCount(m[1]);
+    else if ((m = t.match(new RegExp(`${BACKLOG}\\s*(?:count|status)?\\s*[:=–-]?\\s*${COUNT}\\b(?!\\s*(?:sem|year|%))`)))) n = toCount(m[1]);
     else if (new RegExp(`(?:all|every)\\s+(?:\\w+\\s+)?${BACKLOG}\\s+(?:have\\s+been\\s+|has\\s+been\\s+|were\\s+|are\\s+|now\\s+)?(?:cleared|resolved|passed|cleared off|closed)`).test(t) ||
       new RegExp(`${BACKLOG}\\s+(?:\\w+\\s+){0,4}(?:has been|have been|was|were|is|are|now|since|got)?\\s*(?:cleared|resolved|passed|closed)`).test(t)) {
       n = 0;
@@ -295,7 +295,7 @@ export function extractCriteria(text: string): Criterion[] {
     } else if ((m = t.match(new RegExp(`${COUNT}\\s+(?:or fewer|or less)\\s+(?:${ACTIVE}\\s+)?${BACKLOG}`)))) {
       push({ attribute: histo ? "backlog_history" : "active_backlogs", operator: "<=", value: num(toCount(m[1]) ?? 0), values: [], quote: s });
     } else if (new RegExp(`(?:no|zero|nil|0|without(?: any)?|not have any|must not have(?: any)?|free (?:of|from)|clear of|should not have(?: any)?|cannot have(?: any)?)\\s+(?:history of\\s+)?(?:${ACTIVE}\\s+)?${BACKLOG}`).test(t) ||
-      new RegExp(`${BACKLOG}\\s+(?:are\\s+|is\\s+)?(?:not\\s+(?:allowed|permitted|accepted|acceptable)|disqualif\\w+)`).test(t) ||
+      new RegExp(`${BACKLOG}\\s*[:\\-–]?\\s*(?:are\\s+|is\\s+)?(?:not\\s+(?:allowed|permitted|accepted|acceptable)|disqualif\\w+|prohibited|disallowed)`).test(t) ||
       new RegExp(`${ACTIVE}\\s+${BACKLOG}\\s*(?:must|should)\\s+be\\s+(?:zero|nil|0)`).test(t) ||
       new RegExp(`${BACKLOG}\\s*(?:allowed|permitted)?\\s*(?::|=|≤|<=|must be|should be)\\s*(?:0|zero|nil|none)\\b`).test(t)) {
       push({ attribute: histo && !new RegExp(ACTIVE).test(t) ? "backlog_history" : "active_backlogs", operator: "<=", value: num(0), values: [], quote: s });

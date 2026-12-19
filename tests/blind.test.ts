@@ -91,3 +91,14 @@ describe("blind phrasing variety", () => {
     expect(r.decision).toBe("insufficient_info");
   });
 });
+
+describe("blind: colon-style rules", () => {
+  it("'Active backlogs: not permitted' is a rule", () => {
+    const docs = [
+      { id: "D1", text: "Nexa final criteria — CGPA: minimum 7.0. Active backlogs: not permitted." },
+      { id: "D3", text: "Asha Verma | CGPA 7.1 | Backlogs 1" },
+      ...filler(4, 28),
+    ];
+    expect(run("Does Asha qualify for Nexa?", docs)).toEqual({ decision: "ineligible", evidence: ["D1", "D3"] });
+  });
+});
