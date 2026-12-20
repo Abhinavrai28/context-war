@@ -71,7 +71,7 @@ The organisers did not publish exact field names, so the endpoint accepts every 
 ```bash
 npm install
 npm run dev          # http://localhost:3000
-npm test             # 47 tests: 20 attack-lab packets, 26 blind-phrasing/regression/organiser-FAQ packets, latency
+npm test             # 49 tests: 20 attack-lab packets, 26 blind/regression/organiser-FAQ packets, 24 unseen-wording stress packets, latency
 npm run typecheck && npm run lint && npm run build
 ```
 

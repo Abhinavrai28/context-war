@@ -50,6 +50,15 @@ export function parseDate(s: string): string | null {
 const isName = (w: string) => /^[A-Z][a-zA-Z.'-]+$/.test(w) && !STOP_NAMES.has(lower(w.replace(/['’]s$/, "")));
 
 export function parseQuestion(q: string, docs: InputDoc[], hints: { student?: string; drive?: string }) {
+  // "does asha verma qualify for nexa?" — restore capitals for words the packet writes as proper nouns.
+  if (!/[A-Z]/.test(q.slice(1))) {
+    const proper = new Set<string>();
+    for (const d of docs) for (const m of d.text.matchAll(/(?<![.!?]\s)\b([A-Z][a-z]{1,})\b/g)) proper.add(m[1]);
+    q = q.replace(/\b([a-z][a-z]+)\b/g, (w) => {
+      const cap = w[0].toUpperCase() + w.slice(1);
+      return proper.has(cap) && !STOP_NAMES.has(w) ? cap : w;
+    });
+  }
   let student = hints.student ?? "";
   let drive = hints.drive ?? "";
   if (!drive) {
@@ -155,7 +164,7 @@ function pickNumberAfter(window: string, max: number): number | null {
   if (ft) return parseFloat(ft[2]);
   const to = window.match(new RegExp(`${CHANGE_TO}\\s*:?\\s*(\\d{1,3}(?:\\.\\d{1,3})?)`, "i"));
   if (to && parseFloat(to[1]) <= max) return parseFloat(to[1]);
-  for (const m of window.matchAll(/(\d{1,3}(?:\.\d{1,3})?)/g)) {
+  for (const m of window.matchAll(/(?<![A-Za-z\d.])(\d{1,3}(?:\.\d{1,3})?)(?![A-Za-z\d])/g)) {
     const v = parseFloat(m[1]);
     if (v <= max && !/^20\d\d$/.test(m[1])) return v;
   }
@@ -174,6 +183,9 @@ function cgpaFact(seg: string): Fact | null {
       if (v !== null && v <= 10) return { attribute: "cgpa", value: num(v), quote: s };
     }
   }
+  // "scored 7.45/10" / "7.45 out of 10" with no CGPA word.
+  const ten = seg.match(/(?<![\d.])(\d{1,2}(?:\.\d{1,3})?)\s*(?:\/|out of)\s*10(?:\.0+)?(?!\d|\.\d|%)/i);
+  if (ten && !new RegExp(CGPA, "i").test(seg) && parseFloat(ten[1]) <= 10) return { attribute: "cgpa", value: num(parseFloat(ten[1])), quote: seg };
   // "CGPA was entered incorrectly; it is corrected from 7.2 to 6.8" — the value sits in the next clause.
   const m = new RegExp(CGPA, "i").exec(seg);
   if (m) {
@@ -195,12 +207,13 @@ function backlogFacts(seg: string): Fact[] {
     let hist: number | null = null;
     let m: RegExpMatchArray | null;
     if ((m = t.match(new RegExp(`${BACKLOG}[^.]{0,50}?from\\s+${COUNT}\\s+to\\s+${COUNT}`)))) n = toCount(m[2]);
-    else if ((m = t.match(new RegExp(`${ACTIVE}\\s+${BACKLOG}\\s*(?:count)?\\s*(?::|=|-|–|is|are|stands at|of|now)?\\s*${COUNT}\\b`)))) n = toCount(m[1]);
+    else if ((m = t.match(new RegExp(`${ACTIVE}\\s+${BACKLOG}\\s*(?:count)?(?:\\s*(?::|=|-|–|is|are|stands? at|of|now|currently|presently|reduced to|down to))*\\s*${COUNT}\\b`)))) n = toCount(m[1]);
     else if ((m = t.match(new RegExp(`\\b${COUNT}\\s+(?:${ACTIVE}\\s+)+${BACKLOG}`)))) n = toCount(m[1]);
     else if ((m = t.match(new RegExp(`\\b(?:no|zero|nil|none|0|without(?: any)?|free of)\\s+(?:${ACTIVE}\\s+)?${BACKLOG}`)))) n = 0;
     else if ((m = t.match(new RegExp(`${BACKLOG}\\s*(?:count|status)?\\s*[:=–-]?\\s*${COUNT}\\b(?!\\s*(?:sem|year|%))`)))) n = toCount(m[1]);
     else if (new RegExp(`(?:all|every)\\s+(?:\\w+\\s+)?${BACKLOG}\\s+(?:have\\s+been\\s+|has\\s+been\\s+|were\\s+|are\\s+|now\\s+)?(?:cleared|resolved|passed|cleared off|closed)`).test(t) ||
-      new RegExp(`${BACKLOG}\\s+(?:\\w+\\s+){0,4}(?:has been|have been|was|were|is|are|now|since|got)?\\s*(?:cleared|resolved|passed|closed)`).test(t)) {
+      new RegExp(`${BACKLOG}\\s+(?:\\w+\\s+){0,4}(?:has been|have been|was|were|is|are|now|since|got)?\\s*(?:cleared|resolved|passed|closed)`).test(t) ||
+      new RegExp(`\\b(?:cleared|passed|resolved|cleared off)\\s+(?:all\\s+)?(?:her|his|their|the|its|both|all)?\\s*(?:\\w+\\s+)?${BACKLOG}`).test(t)) {
       n = 0;
       const h = t.match(new RegExp(`\\b${COUNT}\\s+${BACKLOG}`));
       hist = h ? toCount(h[1]) : 1;
@@ -223,7 +236,7 @@ function percentFact(seg: string, attr: string, keys: string): Fact | null {
   for (const s of sentences(seg)) {
     const a = s.match(new RegExp(`(?:${keys})[^%\\n]{0,40}?(\\d{2,3}(?:\\.\\d+)?)\\s*(?:%|percent|per cent)`, "i"));
     const b = s.match(new RegExp(`(\\d{2,3}(?:\\.\\d+)?)\\s*(?:%|percent|per cent)\\s*(?:marks\\s+)?(?:in|for|at)\\s+(?:the\\s+)?(?:${keys})`, "i"));
-    const m = a ?? b;
+    const m = b ?? a;
     if (m) {
       const fromTo = s.match(/from\s+(\d{2,3}(?:\.\d+)?)\s*%?\s+to\s+(\d{2,3}(?:\.\d+)?)/i);
       return { attribute: attr, value: num(parseFloat(fromTo ? fromTo[2] : m[1])), quote: s };
@@ -248,7 +261,7 @@ export function extractFacts(seg: string): Fact[] {
   add(cgpaFact(seg));
   backlogFacts(seg).forEach(add);
   for (const s of sentences(seg)) {
-    if (/\b(branch|department|dept|stream|discipline|programme|program|b\.?\s?tech|b\.?e\.?|in)\b/i.test(s) || /\b(?:CSE|IT|ECE|EEE|ME|CIVIL)\b/.test(s)) {
+    if (/\b(branch|department|dept|stream|discipline|programme|program|b\.?\s?tech|b\.?e\.?|m\.?\s?tech|engineering|engg|major|in)\b/i.test(s) || /\b(?:CSE|IT|ECE|EEE|ME|CIVIL)\b/.test(s)) {
       const br = findBranches(s);
       if (br.length === 1) { add({ attribute: "branch", value: str(br[0]), quote: s }); break; }
     }

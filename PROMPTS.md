@@ -96,6 +96,23 @@ Five FAQ tests added: gap notice cited, no notice → policy alone, "no backlogs
 
 Seven tests added. **47/47 pass.** Typecheck, lint and build are clean.
 
+### 11. Final adversarial pass (engine + judge's-eye UI)
+> "Check everything like a top 0.1% engineer; fix anything, minor to major, that could lose."
+
+Wrote 24 new packets in wording the engine had never seen: T&P-cell style, table rows, roll-number-only records, dated errata, "x/10" CGPAs, lowercase questions, self-declaration forms, cleared backlogs. **7 failed.** All are fixed and kept as permanent stress tests:
+
+1. A correction citing "D3" was read as CGPA **3**. Numbers glued to letters (IDs, ordinals) are no longer values.
+2. "58% in Class 12 and 82% in Class 10" bound 82 to Class 12. The number-before-subject reading now wins.
+3. A student's self-declaration form counted as official. First-person declarations are now unofficial, while "I, the Registrar, certify…" stays official.
+4. "Cleared her backlog…; active backlogs are now 0" wasn't parsed. Reversed word order and multi-word links are now handled.
+5. "Mechanical Engineering" in a record wasn't seen as a branch.
+6. An all-lowercase question lost the student and drive. Proper nouns are restored from the packet.
+7. "Scored 7.45/10" with no "CGPA" word wasn't read as a CGPA.
+
+**UI:** below 1080 px (small laptops, tablets, phones) the verdict panel sat under all 30 records, so a judge had to scroll past them to see the answer. It now comes first in stacked layouts.
+
+**Result:** 49/49 tests pass. Typecheck, lint and build are clean.
+
 ---
 
 **Verification commands** (all passing at submission): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.

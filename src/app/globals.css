@@ -243,7 +243,9 @@ footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wr
 
 @media (max-width: 1080px) {
   .bench { grid-template-columns: 1fr; }
-  .verdict { position: static; }
+  /* Stacked layout: the verdict leads, so the answer is never 30 records below the fold. */
+  .verdict { position: static; order: -1; }
+  .docs { max-height: 520px; }
   .hero-grid, .section-head, .api { grid-template-columns: 1fr; }
   .api > div + div { border-left: 0; border-top: 1px solid var(--night-rule); }
   .steps { grid-template-columns: 1fr 1fr; }
