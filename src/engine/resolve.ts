@@ -115,7 +115,7 @@ function resolvePolicy(docs: DocExtraction[], superseded: Set<string>): RuleSet 
 type FactState =
   | { kind: "known"; value: Fact["value"]; docId: string }
   | { kind: "missing" }
-  | { kind: "conflict"; docIds: string[] };
+  | { kind: "conflict"; docIds: string[]; values: Fact["value"][] };
 
 function resolveFact(attribute: string, docs: DocExtraction[], superseded: Set<string>): FactState {
   const cands: { value: Fact["value"]; doc: DocExtraction }[] = [];
@@ -139,7 +139,7 @@ function resolveFact(attribute: string, docs: DocExtraction[], superseded: Set<s
   }
   const first = pool[0];
   if (pool.every((c) => sameValue(c.value, first.value))) return { kind: "known", value: first.value, docId: first.doc.id };
-  return { kind: "conflict", docIds: [...new Set(pool.map((c) => c.doc.id))] };
+  return { kind: "conflict", docIds: [...new Set(pool.map((c) => c.doc.id))], values: pool.map((c) => c.value) };
 }
 
 // ---------- decision ----------
@@ -168,7 +168,13 @@ export function decide(ex: Extraction, validIds: Set<string>, fallbackId: string
 
   const checks: CheckTrace[] = [];
   const evals = policy.rules.map((rule) => {
-    const state = resolveFact(rule.criterion.attribute, docs, superseded);
+    let state = resolveFact(rule.criterion.attribute, docs, superseded);
+    // Organisers' FAQ: if conflicting records lead to the same outcome (both pass or both fail),
+    // the conflict doesn't matter. Decide, and cite the policy plus either record.
+    if (state.kind === "conflict") {
+      const outcomes = state.values.map((v) => evaluate(rule.criterion, v));
+      if (outcomes.every((o) => o !== null && o === outcomes[0])) state = { kind: "known", value: state.values[0], docId: state.docIds[0] };
+    }
     const pass = state.kind === "known" ? evaluate(rule.criterion, state.value) : null;
     checks.push({
       attribute: rule.criterion.attribute,
@@ -181,23 +187,32 @@ export function decide(ex: Extraction, validIds: Set<string>, fallbackId: string
     return { rule, state, pass };
   });
 
+  // Organisers' FAQ: when a deciding clause comes from an amendment, cite the amended policy too.
+  const withOriginal = (policyId: string) => {
+    const p = docs.find((d) => d.id === policyId);
+    // Only a partial amendment (the original keeps other rules in force) counts; a full restatement replaces it outright.
+    const covered = new Set((p?.criteria ?? []).map((c) => norm(c.attribute)));
+    const originals = (p?.supersedes ?? []).filter((id) => docs.some((d) => d.id === id && d.kind === "policy" && d.policy_status === "final"
+      && d.criteria.some((c) => !covered.has(norm(c.attribute)))));
+    return [...originals, policyId];
+  };
   const fails = evals.filter((e) => e.pass === false);
   if (fails.length) {
     const f = fails[0] as (typeof fails)[0] & { state: { docId: string; value: Fact["value"] } };
-    return { ...base, decision: "ineligible", evidence: uniq([f.rule.docId, f.state.docId]), checks,
+    return { ...base, decision: "ineligible", evidence: uniq([...withOriginal(f.rule.docId), f.state.docId]).slice(0, 5), checks,
       summary: `Ineligible: ${describeRule(f.rule.criterion)} is required (${f.rule.docId}) but the record shows ${f.state.value.text} (${f.state.docId}).` };
   }
   const unknown = evals.filter((e) => e.pass === null);
   if (!unknown.length) {
-    const ids = uniq([...evals.map((e) => e.rule.docId), ...evals.map((e) => (e.state as { docId: string }).docId)]);
+    const ids = uniq([...evals.flatMap((e) => withOriginal(e.rule.docId)), ...evals.map((e) => (e.state as { docId: string }).docId)]);
     return { ...base, decision: "eligible", evidence: ids.slice(0, 5), checks, summary: `Eligible: all ${evals.length} criteria are proven by official records.` };
   }
   const u = unknown.find((e) => e.state.kind === "conflict") ?? unknown[0];
   // Missing: also cite official records that show the gap ("result pending"), per the brief.
   const gapDocs = u.state.kind === "missing"
-    ? docs.filter((d) => d.authority === "official" && d.kind !== "message" && d.kind !== "policy" && d.student && !superseded.has(d.id) && (d.gaps ?? []).map(norm).includes(norm(u.rule.criterion.attribute))).map((d) => d.id).slice(0, 2)
+    ? docs.filter((d) => d.authority === "official" && d.kind !== "message" && d.kind !== "policy" && d.student && !superseded.has(d.id) && (d.gaps ?? []).map(norm).includes(norm(u.rule.criterion.attribute))).map((d) => d.id).slice(0, 1)
     : [];
   const extra = u.state.kind === "conflict" ? u.state.docIds : u.state.kind === "known" ? [u.state.docId] : gapDocs;
   const why = u.state.kind === "conflict" ? `official records of equal authority disagree on ${u.rule.criterion.attribute.replace(/_/g, " ")}` : `no official record shows ${u.rule.criterion.attribute.replace(/_/g, " ")}`;
-  return { ...base, decision: "insufficient_info", evidence: uniq([u.rule.docId, ...extra]).slice(0, 5), checks, summary: `Insufficient information: ${why}.` };
+  return { ...base, decision: "insufficient_info", evidence: uniq([...withOriginal(u.rule.docId), ...extra]).slice(0, 5), checks, summary: `Insufficient information: ${why}.` };
 }

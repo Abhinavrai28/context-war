@@ -27,7 +27,7 @@ A rule-based reader turns prose (or structured fields) into facts. A small judge
 1. **Read.** Each record is classified as a policy (final/draft), an official record, a correction, an unofficial message, or noise. It is then mined for rules (`CGPA ≥ 7.0`, `zero active backlogs`, branch lists, 10th/12th %, attendance, batch, already-placed, disciplinary, registration, gap years) and facts (`CGPA 7.2`, `no active backlogs`, …). `src/engine/parse.ts`
 2. **Rank authority.** Official beats unofficial. Final beats draft. A revised or later-dated policy beats the original. Drive-specific beats general. Correction > record > provisional record. Anything an official document says it replaces is dropped. `src/engine/resolve.ts`
 3. **Judge.** Each rule is tested against the strongest surviving fact. One proven failure means `ineligible`. Otherwise, a missing fact or an equal-rank conflict means `insufficient_info`. Otherwise `eligible`.
-4. **Cite.** Following the organisers' FAQ: eligible = policy + the record proving each rule; ineligible = policy + the one record proving the disqualifier; missing = policy + any official notice showing the gap ("result pending", "CGPA not yet declared"), or the policy alone; conflict = policy + both records.
+4. **Cite.** Following the organisers' FAQ: eligible = policy + the record proving each rule; ineligible = policy + the one record proving the disqualifier; missing = policy + the official notice showing the gap ("result pending", "CGPA not yet declared"), or the policy alone; conflict = policy + both records (one reason only, never both); conflicting values that lead to the same outcome (both pass / both fail) are decided, citing policy + either record; a partial amendment that decides the case is cited with its original; only a draft = the draft.
 4. **Cite the minimum.**
    - Ineligible: the policy plus the one failing fact.
    - Eligible: each rule's policy plus each fact's record.
@@ -71,7 +71,7 @@ The organisers did not publish exact field names, so the endpoint accepts every 
 ```bash
 npm install
 npm run dev          # http://localhost:3000
-npm test             # 40 tests: 20 attack-lab packets, 19 blind-phrasing/regression/FAQ packets, latency
+npm test             # 47 tests: 20 attack-lab packets, 26 blind-phrasing/regression/organiser-FAQ packets, latency
 npm run typecheck && npm run lint && npm run build
 ```
 

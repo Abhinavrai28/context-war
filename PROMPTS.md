@@ -86,6 +86,16 @@ Compared the new answers with the engine and found two gaps:
 
 Five FAQ tests added: gap notice cited, no notice → policy alone, "no backlogs pending" stays a count, conflict → policy + both records, "not declared" CGPA. **40/40 pass.** The FAQ timing is 100 sequential requests at 30 s each; the engine answers in about 10 ms with no external calls, so there is ample headroom.
 
+### 10. Apply the founder's clarifications
+> The founder answered four edge cases in the participants' group: (1) both values pass → eligible, both fail → ineligible, cite the policy and either record; (2) insufficient_info: cite the policy plus either the gap notice or both conflicting records, since one reason is enough; (3) cite both if the amended clause affects the decision; (4) only a draft → insufficient_info, cite the draft.
+
+1. **Same-outcome conflicts.** The engine called every equal-authority conflict `insufficient_info`. Now, if the conflicting values all pass or all fail the rule, it decides and cites one record. A conflict across the cutoff stays `insufficient_info`.
+2. **One reason.** Already true. Gap citations are now capped at one notice.
+3. **Amendments.** When the deciding rule comes from a partial amendment (a corrigendum changing one clause), the original policy is cited too. A full restatement that replaces every rule still cites only the new policy. This keeps the earlier "revised policy supersedes" lab case correct.
+4. **Draft only.** Already true; a test now pins it.
+
+Seven tests added. **47/47 pass.** Typecheck, lint and build are clean.
+
 ---
 
 **Verification commands** (all passing at submission): `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.

@@ -174,3 +174,52 @@ describe("organiser FAQ: evidence for insufficient_info", () => {
     expect(sorted(r.evidence)).toEqual(["D1", "D7"]);
   });
 });
+
+describe("founder's answers (WhatsApp group)", () => {
+  const P = { id: "D1", text: "Placement Office FINAL policy for Nexa: CGPA at least 7.0 and zero active backlogs." };
+  const BL = { id: "D5", text: "Exam cell: Asha Verma has no active backlogs." };
+  const Q = "Does Asha qualify for the Nexa drive?";
+  const pad = (d: Doc[]) => [...d, ...filler(80, 30 - d.length)];
+
+  it("(1) conflicting values that both pass -> eligible, policy + either record", () => {
+    const r = run(Q, pad([P, BL, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.2." }, { id: "D4", text: "Academic section record: Asha Verma, CGPA 7.6." }]));
+    expect(r.decision).toBe("eligible");
+    expect(r.evidence).toContain("D1");
+    expect(r.evidence).toContain("D5");
+    expect(r.evidence.filter((id) => id === "D3" || id === "D4")).toHaveLength(1);
+  });
+  it("(1) conflicting values that both fail -> ineligible, policy + either record", () => {
+    const r = run(Q, pad([P, BL, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 6.2." }, { id: "D4", text: "Academic section record: Asha Verma, CGPA 6.6." }]));
+    expect(r.decision).toBe("ineligible");
+    expect(r.evidence).toHaveLength(2);
+    expect(r.evidence[0]).toBe("D1");
+  });
+  it("(1) a conflict across the cutoff is still insufficient_info", () => {
+    const r = run(Q, pad([P, BL, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.2." }, { id: "D4", text: "Academic section record: Asha Verma, CGPA 6.6." }]));
+    expect(r.decision).toBe("insufficient_info");
+    expect(sorted(r.evidence)).toEqual(["D1", "D3", "D4"]);
+  });
+  it("(2) gap and conflict together: one reason only", () => {
+    const r = run(Q, pad([P, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.2." }, { id: "D4", text: "Academic section record: Asha Verma, CGPA 6.6." },
+      { id: "D6", text: "Exam cell notice: Asha Verma's semester result is pending; backlog status awaited." }]));
+    expect(r.decision).toBe("insufficient_info");
+    const e = sorted(r.evidence);
+    expect([JSON.stringify(["D1", "D3", "D4"]), JSON.stringify(["D1", "D6"])]).toContain(JSON.stringify(e));
+  });
+  it("(3) amended clause decides -> cite the original and the amendment", () => {
+    const r = run(Q, pad([P, BL, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 6.8." },
+      { id: "D9", text: "Placement Office corrigendum to D1: the Nexa CGPA cutoff is revised to 6.5." }]));
+    expect(r.decision).toBe("eligible");
+    expect(sorted(r.evidence)).toEqual(["D1", "D3", "D5", "D9"]);
+  });
+  it("(3) amended clause decides an ineligible case -> both policies + record", () => {
+    const r = run(Q, pad([P, BL, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.2." },
+      { id: "D9", text: "Placement Office corrigendum to D1: the Nexa CGPA cutoff is revised to 7.5." }]));
+    expect(r.decision).toBe("ineligible");
+    expect(sorted(r.evidence)).toEqual(["D1", "D3", "D9"]);
+  });
+  it("(4) only a draft -> insufficient_info, cite the draft", () => {
+    const r = run(Q, pad([{ id: "D2", text: "DRAFT policy for Nexa (not final): CGPA at least 7.5." }, BL, { id: "D3", text: "Registrar transcript: Asha Verma, CGPA 7.2." }]));
+    expect(r).toEqual({ decision: "insufficient_info", evidence: ["D2"] });
+  });
+});
